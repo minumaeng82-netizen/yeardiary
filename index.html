@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>학년도 학사달력 편성기 (A4 세로 3×4)</title>
+  <style>
+    :root {
+      --bg-app: #f3f5f8;
+      --surface: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #374151;
+      --dotted-red: #dc2626;
+      --month-hdr: #cfe2f3;
+      --weekday-hdr: #f4e6d4;
+      --non-school: #d9d9d9;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --danger: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg-app);
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    /* 상단 제어 툴바 */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #ffffff;
+      border-bottom: 1px solid #d1d5db;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .toolbar label.inline-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #111827;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    select,
+    input[type="text"],
+    input[type="date"] {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 6px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #111827;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1f2937;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    button.btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.btn-secondary-accent {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1e40af;
+    }
+
+    button.btn-secondary-accent:hover {
+      background: #dbeafe;
+    }
+
+    button.btn-danger {
+      background: #fff;
+      border-color: #fca5a5;
+      color: var(--danger);
+    }
+
+    button.btn-danger:hover {
+      background: #fef2f2;
+    }
+
+    .status-banner {
+      max-width: 1120px;
+      margin: 12px auto 0;
+      padding: 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      background: #111827;
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* A4 세로 시트 미리보기 */
+    .sheet-wrap {
+      padding: 14px 12px 36px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .a4-portrait-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      padding: 10mm 10mm;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+      border: 1px solid #e5e7eb;
+    }
+
+    .sheet-title {
+      text-align: center;
+      font-size: 16pt;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      letter-spacing: 1px;
+      color: #111827;
+    }
+
+    /* 가로 3열 × 세로 4행 메인 달력 표 */
+    table.calendar-grid {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 1.5px solid var(--line);
+    }
+
+    table.calendar-grid > tbody > tr > td.month-cell {
+      width: 33.3333%;
+      vertical-align: top;
+      border: 1px solid var(--line);
+      padding: 0;
+    }
+
+    td.month-cell.empty-slot {
+      background: #ffffff;
+      vertical-align: middle;
+    }
+
+    .summary-slot-box {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 10pt;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px dashed #d1d5db;
+      padding-bottom: 3px;
+      cursor: pointer;
+    }
+
+    .summary-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .summary-row:hover {
+      color: var(--accent);
+    }
+
+    .summary-val {
+      font-weight: 700;
+      min-width: 46px;
+      text-align: right;
+    }
+
+    /* 월 내부 표 */
+    table.month-box {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .month-header td {
+      background: var(--month-hdr);
+      border-bottom: 1px solid var(--line);
+      font-weight: 700;
+      font-size: 10.5pt;
+      padding: 3px 6px;
+      color: #111827;
+    }
+
+    .month-name-text {
+      text-align: left;
+    }
+
+    .days-count-text {
+      text-align: right;
+      font-size: 9.5pt;
+    }
+
+    .weekday-row th {
+      background: var(--weekday-hdr);
+      border-bottom: 1px solid var(--line);
+      border-right: 1px dotted var(--dotted-red);
+      font-size: 9pt;
+      font-weight: 700;
+      padding: 2px 0;
+      text-align: center;
+      width: 14.2857%;
+      color: #1f2937;
+    }
+
+    .weekday-row th:last-child {
+      border-right: none;
+    }
+
+    .weekday-row th.sun {
+      color: #dc2626;
+    }
+
+    .weekday-row th.sat {
+      color: #2563eb;
+    }
+
+    .day-cell {
+      height: 22px;
+      border-bottom: 1px dotted var(--dotted-red);
+      border-right: 1px dotted var(--dotted-red);
+      text-align: center;
+      vertical-align: middle;
+      font-size: 9pt;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      color: #111827;
+    }
+
+    .day-cell:last-child {
+      border-right: none;
+    }
+
+    .day-cell.empty-day {
+      cursor: default;
+      background: #ffffff;
+    }
+
+    .day-cell.non-school {
+      background: var(--non-school);
+    }
+
+    .day-cell.sun-num,
+    .day-cell.holiday-num,
+    .day-cell.marked-recess-num {
+      color: #dc2626;
+    }
+
+    .day-cell.sat-num {
+      color: #2563eb;
+    }
+
+    .day-cell:not(.empty-day):hover {
+      outline: 1.5px solid #2563eb;
+      outline-offset: -1.5px;
+    }
+
+    /* 하단 일정 목록 영역 */
+    .events-cell {
+      border-top: 1px solid var(--line);
+      padding: 4px 5px 5px;
+      vertical-align: top;
+      background: #ffffff;
+    }
+
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 54px;
+    }
+
+    .event-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 8.5pt;
+      line-height: 1.3;
+      padding: 1px 2px;
+      border-radius: 3px;
+    }
+
+    .event-item:hover {
+      background: #f1f5f9;
+    }
+
+    .event-item.dragging {
+      opacity: 0.45;
+      background: #dbeafe;
+    }
+
+    .event-item.drag-over {
+      border-top: 2px solid #2563eb;
+    }
+
+    .event-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 3px;
+      flex: 1;
+      cursor: pointer;
+      word-break: break-word;
+    }
+
+    .event-item.holiday-event .event-main,
+    .event-item.recess-event .event-main {
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    .event-item.holiday-event .event-main {
+      cursor: default;
+    }
+
+    .event-item.school-event .event-main {
+      color: #111827;
+    }
+
+    .event-controls {
+      display: none;
+      align-items: center;
+      gap: 1px;
+      flex-shrink: 0;
+    }
+
+    .event-item.editable-event:hover .event-controls {
+      display: inline-flex;
+    }
+
+    .mini-btn {
+      padding: 0 3px;
+      font-size: 9px;
+      line-height: 1.25;
+      border-radius: 3px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #374151;
+    }
+
+    .mini-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .drag-handle {
+      cursor: grab;
+      color: #6b7280;
+      font-size: 9px;
+      padding: 0 2px;
+      user-select: none;
+    }
+
+    .add-event-bar {
+      margin-top: 4px;
+      padding-top: 3px;
+      border-top: 1px dashed #e5e7eb;
+    }
+
+    .btn-add-month {
+      width: 100%;
+      padding: 3px 6px;
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border: 1px dashed #93c5fd;
+      border-radius: 4px;
+      justify-content: center;
+    }
+
+    .btn-add-month:hover {
+      background: #dbeafe;
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-row label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #374151;
+    }
+
+    .field-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .radio-group {
+      display: flex;
+      gap: 14px;
+      padding: 4px 0;
+    }
+
+    .radio-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1f2937;
+    }
+
+    .preset-chip.active {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
+    .modal-footer {
+      padding: 10px 16px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #f9fafb;
+    }
+
+    .modal-footer-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* PDF 저장 및 인쇄 시 스타일: '+ 학사일정 추가' 버튼만 숨기고 색상은 화면과 동일하게 유지 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+
+      body {
+        background: #ffffff !important;
+      }
+
+      .toolbar,
+      .status-banner,
+      .toast,
+      .modal-backdrop,
+      .event-controls,
+      .add-event-bar,
+      .btn-add-month,
+      .no-print {
+        display: none !important;
+      }
+
+      .sheet-wrap {
+        padding: 0 !important;
+      }
+
+      .a4-portrait-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+
+      td.month-cell.empty-slot {
+        background: #ffffff !important;
+      }
+
+      .event-item:hover {
+        background: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="toolbar-group">
+      <label class="inline-label">
+        학년도
+        <select id="academicYearSelect" aria-label="학년도 선택">
+          <option value="2027">2027학년도 (2027.03~2028.02)</option>
+          <option value="2028">2028학년도 (2028.03~2029.02)</option>
+        </select>
+      </label>
+      <button type="button" id="btnOpenVacation">방학 설정</button>
+      <button type="button" id="btnOpenEventModal">+ 학사일정 추가</button>
+      <button type="button" id="btnResetYear" class="btn-danger">해당 학년도 초기화</button>
+    </div>
+
+    <div class="toolbar-group">
+      <button type="button" id="btnCopyTable">표 복사 (한글 붙여넣기)</button>
+      <button type="button" id="btnDownloadRtf" class="btn-secondary-accent">한글 편집용(.rtf) 다운로드</button>
+      <button type="button" id="btnDownloadHwp">한글 파일(.hwp) 다운로드</button>
+      <button type="button" id="btnPrint" class="btn-primary">PDF 저장 / 인쇄 (A4 세로)</button>
+    </div>
+  </header>
+
+  <div class="status-banner">
+    <span id="statusSummary">날짜 클릭: 휴일(휴업일) 지정/해제 · 일정 클릭: 수정/삭제 · ▲/▼ 또는 드래그: 순서 변경</span>
+    <span id="totalSchoolDaysBadge">연간 총 수업일수: 0일</span>
+  </div>
+
+  <main class="sheet-wrap">
+    <section class="a4-portrait-sheet" id="sheetContainer">
+      <h1 class="sheet-title" id="sheetTitle">2027학년도 학사달력</h1>
+      <div id="calendarMount"></div>
+    </section>
+  </main>
+
+  <!-- 날짜 클릭 휴일(휴업일) 지정 모달 -->
+  <div class="modal-backdrop" id="dayHolidayModal" role="dialog" aria-modal="true" aria-labelledby="dayHolidayModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="dayHolidayModalTitle">휴일(휴업일) 지정</span>
+        <button type="button" id="btnCloseDayHolidayModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0; font-size:12.5px; color:#4b5563;">
+          어떤 내용으로 휴일로 지정할지 선택해주세요. 휴일로 지정된 날짜는 빨간색으로 표시되며 수업일수에서 제외됩니다.
+        </p>
+        <div class="field-row">
+          <label>휴일 구분 선택</label>
+          <div class="preset-chips" id="holidayPresetChips">
+            <button type="button" class="preset-chip active" data-preset="여름방학">여름방학</button>
+            <button type="button" class="preset-chip" data-preset="겨울방학">겨울방학</button>
+            <button type="button" class="preset-chip" data-preset="학년말 휴가">학년말 휴가</button>
+            <button type="button" class="preset-chip" data-preset="학교장 재량휴업일">학교장 재량휴업일</button>
+            <button type="button" class="preset-chip" data-preset="임시공휴일">임시공휴일</button>
+            <button type="button" class="preset-chip" data-preset="대체공휴일">대체공휴일</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="dayHolidayReasonInput">휴일 내용 (직접 수정 가능)</label>
+          <input type="text" id="dayHolidayReasonInput" value="여름방학" placeholder="휴일 내용을 입력하세요" />
+        </div>
+        <div class="field-grid-2">
+          <div class="field-row">
+            <label for="dayHolidayStart">시작일</label>
+            <input type="date" id="dayHolidayStart" />
+          </div>
+          <div class="field-row">
+            <label for="dayHolidayEnd">종료일 (연속 지정 시)</label>
+            <input type="date" id="dayHolidayEnd" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnRevertToSchoolDay">수업일로 복원</button>
+        <div class="modal-footer-right">
+          <button type="button" id="btnCancelDayHoliday">취소</button>
+          <button type="button" id="btnSaveDayHoliday" class="btn-primary">휴일로 지정</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 학사일정 추가/수정 모달 -->
+  <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="eventModalTitle">학사일정 추가</span>
+        <button type="button" id="btnCloseEventModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <label>일정 구분</label>
+          <div class="radio-group">
+            <label class="radio-option">
+              <input type="radio" name="scheduleType" id="typeEvent" value="event" checked />
+              <span>행사 (검정색 표시)</span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="scheduleType" id="typeRecess" value="recess" />
+              <span style="color:#dc2626;">휴업일 (빨간색 표시 · 수업일 제외)</span>
+            </label>
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="field-row">
+            <label for="eventStartDate">시작일</label>
+            <input type="date" id="eventStartDate" />
+          </div>
+          <div class="field-row">
+            <label for="eventEndDate">종료일 (단일 일정이면 동일하게)</label>
+            <input type="date" id="eventEndDate" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="eventTitle">일정명</label>
+          <input type="text" id="eventTitle" placeholder="예: 시업식, 현장체험학습, 재량휴업일" />
+        </div>
+        <div class="field-row">
+          <label for="eventTarget">대상 / 비고 (선택)</label>
+          <input type="text" id="eventTarget" placeholder="예: 전교생, 1~6학년" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnDeleteEvent" class="btn-danger" style="display:none;">삭제</button>
+        <div class="modal-footer-right" style="margin-left:auto;">
+          <button type="button" id="btnCancelEvent">취소</button>
+          <button type="button" id="btnSaveEvent" class="btn-primary">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 방학 설정 모달 (여름방학 · 겨울방학 · 학년말 휴가) -->
+  <div class="modal-backdrop" id="vacationModal" role="dialog" aria-modal="true" aria-labelledby="vacationModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="vacationModalTitle">여름방학 · 겨울방학 · 학년말 휴가 설정</span>
+        <button type="button" id="btnCloseVacationModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0; font-size:12.5px; color:#4b5563;">
+          겨울방학 및 2월 학년말 휴가는 다음 해 1월·2월까지 선택할 수 있습니다. 기간 지정 시 해당 일수가 자동 반영됩니다.
+        </p>
+        <div class="field-row">
+          <label>여름방학 기간</label>
+          <div class="field-grid-2">
+            <input type="date" id="summerStart" aria-label="여름방학 시작일" />
+            <input type="date" id="summerEnd" aria-label="여름방학 종료일" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label>겨울방학 기간 (다음 해 1~2월 포함)</label>
+          <div class="field-grid-2">
+            <input type="date" id="winterStart" aria-label="겨울방학 시작일" />
+            <input type="date" id="winterEnd" aria-label="겨울방학 종료일" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label>학년말 휴가 기간 (2월 등)</label>
+          <div class="field-grid-2">
+            <input type="date" id="yearEndStart" aria-label="학년말 휴가 시작일" />
+            <input type="date" id="yearEndEnd" aria-label="학년말 휴가 종료일" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnClearVacation" class="btn-danger">방학 비우기</button>
+        <div class="modal-footer-right">
+          <button type="button" id="btnCancelVacation">취소</button>
+          <button type="button" id="btnSaveVacation" class="btn-primary">적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
+
+      function getAcademicMonths(year) {
+        return [
+          { year: year, month: 3 },
+          { year: year, month: 4 },
+          { year: year, month: 5 },
+          { year: year, month: 6 },
+          { year: year, month: 7 },
+          { year: year, month: 8 },
+          { year: year, month: 9 },
+          { year: year, month: 10 },
+          { year: year, month: 11 },
+          { year: year, month: 12 },
+          { year: year + 1, month: 2 }
+        ];
+      }
+
+      // 학년도별 법정공휴일 및 대체공휴일 반영
+      function getDefaultHolidays(year) {
+        if (year === 2027) {
+          return [
+            { id: "h-2027-0301", start: "2027-03-01", end: "2027-03-01", title: "3.1절" },
+            { id: "h-2027-0505", start: "2027-05-05", end: "2027-05-05", title: "어린이날" },
+            { id: "h-2027-0513", start: "2027-05-13", end: "2027-05-13", title: "부처님오신날" },
+            { id: "h-2027-0606", start: "2027-06-06", end: "2027-06-06", title: "현충일" },
+            { id: "h-2027-0717", start: "2027-07-17", end: "2027-07-17", title: "제헌절" },
+            { id: "h-2027-0719", start: "2027-07-19", end: "2027-07-19", title: "제헌절 대체공휴일" },
+            { id: "h-2027-0815", start: "2027-08-15", end: "2027-08-15", title: "광복절" },
+            { id: "h-2027-0816", start: "2027-08-16", end: "2027-08-16", title: "광복절 대체공휴일" },
+            { id: "h-2027-0914", start: "2027-09-14", end: "2027-09-16", title: "추석 연휴" },
+            { id: "h-2027-1003", start: "2027-10-03", end: "2027-10-03", title: "개천절" },
+            { id: "h-2027-1004", start: "2027-10-04", end: "2027-10-04", title: "개천절 대체공휴일" },
+            { id: "h-2027-1009", start: "2027-10-09", end: "2027-10-09", title: "한글날" },
+            { id: "h-2027-1011", start: "2027-10-11", end: "2027-10-11", title: "한글날 대체공휴일" },
+            { id: "h-2027-1225", start: "2027-12-25", end: "2027-12-25", title: "성탄절" },
+            { id: "h-2027-1227", start: "2027-12-27", end: "2027-12-27", title: "성탄절 대체공휴일" }
+          ];
+        }
+        return [
+          { id: "h-2028-0301", start: "2028-03-01", end: "2028-03-01", title: "3.1절" },
+          { id: "h-2028-0412", start: "2028-04-12", end: "2028-04-12", title: "국회의원선거일" },
+          { id: "h-2028-0502", start: "2028-05-02", end: "2028-05-02", title: "부처님오신날" },
+          { id: "h-2028-0503", start: "2028-05-03", end: "2028-05-03", title: "대체공휴일" },
+          { id: "h-2028-0505", start: "2028-05-05", end: "2028-05-05", title: "어린이날" },
+          { id: "h-2028-0606", start: "2028-06-06", end: "2028-06-06", title: "현충일" },
+          { id: "h-2028-0815", start: "2028-08-15", end: "2028-08-15", title: "광복절" },
+          { id: "h-2028-1002", start: "2028-10-02", end: "2028-10-04", title: "추석 연휴" },
+          { id: "h-2028-1005", start: "2028-10-05", end: "2028-10-05", title: "개천절 대체공휴일" },
+          { id: "h-2028-1009", start: "2028-10-09", end: "2028-10-09", title: "한글날" },
+          { id: "h-2028-1225", start: "2028-12-25", end: "2028-12-25", title: "성탄절" },
+          { id: "h-2029-0212", start: "2029-02-12", end: "2029-02-14", title: "설날 연휴" }
+        ];
+      }
+
+      function createInitialYearData(year) {
+        return {
+          year: year,
+          holidays: getDefaultHolidays(year),
+          events: [],
+          vacation: {
+            summerStart: "",
+            summerEnd: "",
+            winterStart: "",
+            winterEnd: "",
+            yearEndStart: "",
+            yearEndEnd: ""
+          },
+          manualNonSchoolDays: [],
+          manualSchoolDays: [],
+          customSummary: {
+            scheduleDays: null,
+            sem1Days: null,
+            sem2Days: null,
+            summerDays: null,
+            winterDays: null,
+            yearEndDays: null
+          }
+        };
+      }
+
+      function storageKey(year) {
+        return "academic_calendar_v12_" + year;
+      }
+
+      function loadYearData(year) {
+        try {
+          const raw = localStorage.getItem(storageKey(year));
+          if (!raw) return createInitialYearData(year);
+          const parsed = JSON.parse(raw);
+          const v = parsed.vacation && typeof parsed.vacation === "object" ? parsed.vacation : {};
+          const cs = parsed.customSummary && typeof parsed.customSummary === "object" ? parsed.customSummary : {};
+          return {
+            year: year,
+            holidays: Array.isArray(parsed.holidays) ? parsed.holidays : getDefaultHolidays(year),
+            events: Array.isArray(parsed.events)
+              ? parsed.events.map(ev => ({
+                  ...ev,
+                  type: ev.type === "recess" ? "recess" : "event"
+                }))
+              : [],
+            vacation: {
+              summerStart: v.summerStart || "",
+              summerEnd: v.summerEnd || "",
+              winterStart: v.winterStart || "",
+              winterEnd: v.winterEnd || "",
+              yearEndStart: v.yearEndStart || "",
+              yearEndEnd: v.yearEndEnd || ""
+            },
+            manualNonSchoolDays: Array.isArray(parsed.manualNonSchoolDays) ? parsed.manualNonSchoolDays : [],
+            manualSchoolDays: Array.isArray(parsed.manualSchoolDays) ? parsed.manualSchoolDays : [],
+            customSummary: {
+              scheduleDays: cs.scheduleDays !== undefined ? cs.scheduleDays : null,
+              sem1Days: cs.sem1Days !== undefined ? cs.sem1Days : null,
+              sem2Days: cs.sem2Days !== undefined ? cs.sem2Days : null,
+              summerDays: cs.summerDays !== undefined ? cs.summerDays : null,
+              winterDays: cs.winterDays !== undefined ? cs.winterDays : null,
+              yearEndDays: cs.yearEndDays !== undefined ? cs.yearEndDays : null
+            }
+          };
+        } catch (err) {
+          return createInitialYearData(year);
+        }
+      }
+
+      function saveYearData(year, data) {
+        try {
+          localStorage.setItem(storageKey(year), JSON.stringify(data));
+        } catch (err) {
+          // 저장소 예외 무시
+        }
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function toIsoDate(y, m, d) {
+        return y + "-" + pad2(m) + "-" + pad2(d);
+      }
+
+      function parseIsoDate(iso) {
+        if (!iso || typeof iso !== "string") return null;
+        const parts = iso.split("-").map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        if (dt.getFullYear() !== parts[0] || dt.getMonth() !== parts[1] - 1 || dt.getDate() !== parts[2]) {
+          return null;
+        }
+        return dt;
+      }
+
+      function addDaysIso(iso, deltaDays) {
+        const dt = parseIsoDate(iso);
+        if (!dt) return iso;
+        const next = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + deltaDays);
+        return toIsoDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
+      }
+
+      function isInRange(iso, startIso, endIso) {
+        if (!iso || !startIso) return false;
+        const end = endIso || startIso;
+        return iso >= startIso && iso <= end;
+      }
+
+      function countDaysInRange(startIso, endIso) {
+        const s = parseIsoDate(startIso);
+        const e = parseIsoDate(endIso || startIso);
+        if (!s || !e || e < s) return 0;
+        const diffMs = e.getTime() - s.getTime();
+        return Math.floor(diffMs / 86400000) + 1;
+      }
+
+      function countDaysByTitleKeyword(keyword) {
+        let total = 0;
+        yearData.events.forEach(ev => {
+          if (ev.type === "recess" && ev.title && ev.title.includes(keyword)) {
+            total += countDaysInRange(ev.start, ev.end || ev.start);
+          }
+        });
+        return total;
+      }
+
+      function formatRangeLabel(startIso, endIso) {
+        const s = parseIsoDate(startIso);
+        const e = parseIsoDate(endIso || startIso);
+        if (!s || !e) return startIso;
+        if (startIso === (endIso || startIso)) {
+          return s.getDate() + "(" + WEEKDAYS_KO[s.getDay()] + ")";
+        }
+        if (s.getMonth() === e.getMonth()) {
+          return s.getDate() + "~" + e.getDate() + "(" + WEEKDAYS_KO[s.getDay()] + "~" + WEEKDAYS_KO[e.getDay()] + ")";
+        }
+        return (s.getMonth() + 1) + "/" + s.getDate() + "~" + (e.getMonth() + 1) + "/" + e.getDate();
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById("toastBox");
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toast.classList.remove("show");
+        }, 2600);
+      }
+
+      let currentYear = 2027;
+      let yearData = loadYearData(currentYear);
+      let editingEventId = null;
+      let draggedEventId = null;
+      let clickedDayIso = null;
+      let clickedDayDow = null;
+
+      function isHolidayDate(iso) {
+        return yearData.holidays.some(h => isInRange(iso, h.start, h.end));
+      }
+
+      function isVacationDate(iso) {
+        const v = yearData.vacation || {};
+        if (v.summerStart && isInRange(iso, v.summerStart, v.summerEnd || v.summerStart)) return true;
+        if (v.winterStart && isInRange(iso, v.winterStart, v.winterEnd || v.winterStart)) return true;
+        if (v.yearEndStart && isInRange(iso, v.yearEndStart, v.yearEndEnd || v.yearEndStart)) return true;
+        return false;
+      }
+
+      function isRecessScheduleDate(iso) {
+        return yearData.events.some(ev => ev.type === "recess" && isInRange(iso, ev.start, ev.end || ev.start));
+      }
+
+      function isClickedRecessDay(iso) {
+        return yearData.manualNonSchoolDays.includes(iso) || isRecessScheduleDate(iso);
+      }
+
+      function isNonSchoolDay(iso, dayOfWeek) {
+        if (yearData.manualNonSchoolDays.includes(iso)) return true;
+        if (yearData.manualSchoolDays.includes(iso)) return false;
+        if (dayOfWeek === 0 || dayOfWeek === 6) return true;
+        if (isHolidayDate(iso)) return true;
+        if (isVacationDate(iso)) return true;
+        if (isRecessScheduleDate(iso)) return true;
+        return false;
+      }
+
+      // 특정 날짜의 휴일(휴업일) 지정 해제: 수동 비수업일 및 휴업일 일정에서 해당 날짜 제거
+      function clearHolidayForDate(iso) {
+        yearData.manualNonSchoolDays = yearData.manualNonSchoolDays.filter(d => d !== iso);
+        if (!yearData.manualSchoolDays.includes(iso)) {
+          yearData.manualSchoolDays.push(iso);
+        }
+
+        const nextEvents = [];
+        yearData.events.forEach(ev => {
+          if (ev.type !== "recess") {
+            nextEvents.push(ev);
+            return;
+          }
+          const s = ev.start;
+          const e = ev.end || ev.start;
+          if (!isInRange(iso, s, e)) {
+            nextEvents.push(ev);
+            return;
+          }
+          if (s === e && s === iso) {
+            // 단일일 휴업일 일정 제거
+            return;
+          }
+          if (iso === s) {
+            nextEvents.push({ ...ev, start: addDaysIso(iso, 1) });
+          } else if (iso === e) {
+            nextEvents.push({ ...ev, end: addDaysIso(iso, -1) });
+          } else {
+            nextEvents.push({ ...ev, end: addDaysIso(iso, -1) });
+            nextEvents.push({
+              ...ev,
+              id: ev.id + "-b-" + Math.random().toString(36).slice(2, 5),
+              start: addDaysIso(iso, 1)
+            });
+          }
+        });
+        yearData.events = nextEvents;
+      }
+
+      function handleDayClick(iso, dayOfWeek) {
+        clickedDayIso = iso;
+        clickedDayDow = dayOfWeek;
+
+        if (isNonSchoolDay(iso, dayOfWeek)) {
+          clearHolidayForDate(iso);
+          saveYearData(currentYear, yearData);
+          renderAll();
+          showToast(iso + " → 휴일 해제 (수업일 전환)");
+          return;
+        }
+
+        openDayHolidayModal(iso);
+      }
+
+      function openDayHolidayModal(iso) {
+        const modal = document.getElementById("dayHolidayModal");
+        const titleEl = document.getElementById("dayHolidayModalTitle");
+        const reasonInput = document.getElementById("dayHolidayReasonInput");
+        const startInput = document.getElementById("dayHolidayStart");
+        const endInput = document.getElementById("dayHolidayEnd");
+
+        titleEl.textContent = iso + " 휴일(휴업일) 지정";
+        startInput.value = iso;
+        endInput.value = iso;
+
+        const defaultReason = "여름방학";
+        reasonInput.value = defaultReason;
+        syncPresetChipActive(defaultReason);
+
+        modal.classList.add("open");
+      }
+
+      function closeDayHolidayModal() {
+        document.getElementById("dayHolidayModal").classList.remove("open");
+        clickedDayIso = null;
+        clickedDayDow = null;
+      }
+
+      function syncPresetChipActive(val) {
+        document.querySelectorAll("#holidayPresetChips .preset-chip").forEach(chip => {
+          const isMatch = chip.getAttribute("data-preset") === val;
+          chip.classList.toggle("active", isMatch);
+        });
+      }
+
+      function applyDayHolidayFromModal() {
+        const startVal = document.getElementById("dayHolidayStart").value || clickedDayIso;
+        const endVal = document.getElementById("dayHolidayEnd").value || startVal;
+        const reasonVal = document.getElementById("dayHolidayReasonInput").value.trim() || "학교장 재량휴업일";
+
+        if (!startVal) {
+          closeDayHolidayModal();
+          return;
+        }
+
+        let s = startVal;
+        let e = endVal;
+        if (e < s) {
+          const tmp = s;
+          s = e;
+          e = tmp;
+        }
+
+        const startDt = parseIsoDate(s);
+        const endDt = parseIsoDate(e);
+        if (startDt && endDt) {
+          const cursor = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+          while (cursor <= endDt) {
+            const dIso = toIsoDate(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate());
+            yearData.manualSchoolDays = yearData.manualSchoolDays.filter(d => d !== dIso);
+            if (!yearData.manualNonSchoolDays.includes(dIso)) {
+              yearData.manualNonSchoolDays.push(dIso);
+            }
+            cursor.setDate(cursor.getDate() + 1);
+          }
+        }
+
+        yearData.events.push({
+          id: "ev-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          type: "recess",
+          start: s,
+          end: e,
+          title: reasonVal,
+          target: ""
+        });
+
+        saveYearData(currentYear, yearData);
+        closeDayHolidayModal();
+        renderAll();
+        showToast(reasonVal + " 휴일로 지정했습니다.");
+      }
+
+      function revertClickedDayToSchool() {
+        const targetIso = document.getElementById("dayHolidayStart").value || clickedDayIso;
+        if (targetIso) {
+          clearHolidayForDate(targetIso);
+          saveYearData(currentYear, yearData);
+          renderAll();
+          showToast(targetIso + " → 휴일 해제 (수업일 전환)");
+        }
+        closeDayHolidayModal();
+      }
+
+      function getEventsForMonth(y, m) {
+        const prefix = y + "-" + pad2(m) + "-";
+        const list = [];
+
+        yearData.holidays.forEach(h => {
+          const s = parseIsoDate(h.start);
+          const e = parseIsoDate(h.end || h.start);
+          if (!s || !e) return;
+          const mStart = new Date(y, m - 1, 1);
+          const mEnd = new Date(y, m, 0);
+          if (e >= mStart && s <= mEnd) {
+            list.push({
+              id: h.id,
+              kind: "holiday",
+              text: "☼(" + formatRangeLabel(h.start, h.end || h.start) + ")" + h.title
+            });
+          }
+        });
+
+        yearData.events.forEach(ev => {
+          const s = parseIsoDate(ev.start);
+          const e = parseIsoDate(ev.end || ev.start);
+          if (!s || !e) return;
+          const mStart = new Date(y, m - 1, 1);
+          const mEnd = new Date(y, m, 0);
+          const touchesMonth = (ev.start && ev.start.startsWith(prefix)) || (e >= mStart && s <= mEnd);
+          if (touchesMonth) {
+            const targetSuffix = ev.target ? " [" + ev.target + "]" : "";
+            const isRecess = ev.type === "recess";
+            list.push({
+              id: ev.id,
+              kind: isRecess ? "recess" : "school",
+              text: "★(" + formatRangeLabel(ev.start, ev.end || ev.start) + ")" + ev.title + targetSuffix
+            });
+          }
+        });
+
+        return list;
+      }
+
+      function moveSchoolEvent(eventId, delta) {
+        const idx = yearData.events.findIndex(e => e.id === eventId);
+        if (idx === -1) return;
+        const targetIdx = idx + delta;
+        if (targetIdx < 0 || targetIdx >= yearData.events.length) return;
+        const temp = yearData.events[idx];
+        yearData.events[idx] = yearData.events[targetIdx];
+        yearData.events[targetIdx] = temp;
+        saveYearData(currentYear, yearData);
+        renderAll();
+      }
+
+      function reorderSchoolEventByDrag(sourceId, targetId) {
+        if (!sourceId || !targetId || sourceId === targetId) return;
+        const fromIdx = yearData.events.findIndex(e => e.id === sourceId);
+        const toIdx = yearData.events.findIndex(e => e.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+        const [moved] = yearData.events.splice(fromIdx, 1);
+        yearData.events.splice(toIdx, 0, moved);
+        saveYearData(currentYear, yearData);
+        renderAll();
+      }
+
+      function makeDayCellMeta(y, m, d, labelOverride) {
+        const dow = new Date(y, m - 1, d).getDay();
+        const iso = toIsoDate(y, m, d);
+        const nonSchool = isNonSchoolDay(iso, dow);
+        const classes = ["day-cell"];
+        if (nonSchool) classes.push("non-school");
+        if (isHolidayDate(iso)) {
+          classes.push("holiday-num");
+        } else if (isClickedRecessDay(iso)) {
+          classes.push("marked-recess-num");
+        } else if (dow === 0) {
+          classes.push("sun-num");
+        } else if (dow === 6) {
+          classes.push("sat-num");
+        }
+        return {
+          day: d,
+          label: labelOverride !== undefined ? labelOverride : String(d),
+          iso: iso,
+          dow: dow,
+          nonSchool: nonSchool,
+          className: classes.join(" ")
+        };
+      }
+
+      // 각 월의 5줄 격자 칸(35칸)과 수업일수를 생성
+      function buildMonthGridData(y, m) {
+        const firstDay = new Date(y, m - 1, 1);
+        const lastDate = new Date(y, m, 0).getDate();
+        const startDow = firstDay.getDay();
+
+        const slots = new Array(35).fill(null);
+        const countedIsos = new Set();
+        let schoolDaysCount = 0;
+
+        function placeSlot(slotIdx, meta, countInMonth) {
+          if (slotIdx < 0 || slotIdx >= 35 || !meta) return;
+          slots[slotIdx] = meta;
+          if (countInMonth && !countedIsos.has(meta.iso)) {
+            countedIsos.add(meta.iso);
+            if (!meta.nonSchool) {
+              schoolDaysCount++;
+            }
+          }
+        }
+
+        // 해당 월의 1일~말일 배치
+        for (let d = 1; d <= lastDate; d++) {
+          const slotIdx = startDow + (d - 1);
+          const meta = makeDayCellMeta(y, m, d, String(d));
+          placeSlot(slotIdx, meta, true);
+        }
+
+        // 2월 달력 앞 31일(1월 31일)을 2월 달력에 포함
+        if (m === 2 && startDow > 0) {
+          const jan31Meta = makeDayCellMeta(y, 1, 31, "31");
+          placeSlot(startDow - 1, jan31Meta, true);
+        }
+
+        // 10월 31일 일요일을 11월 달력 첫 줄 일요일 칸(slotIdx 0)에 포함
+        if (m === 11 && startDow === 1) {
+          const oct31Meta = makeDayCellMeta(y, 10, 31, "31");
+          placeSlot(0, oct31Meta, true);
+        }
+
+        // 5월 1일 토요일을 4월 달력 마지막 줄 토요일 칸(slotIdx 34)에 포함
+        if (m === 4) {
+          const mayFirstDow = new Date(y, 4, 1).getDay();
+          if (mayFirstDow === 6) {
+            const may1Meta = makeDayCellMeta(y, 5, 1, "1");
+            placeSlot(34, may1Meta, true);
+          }
+        }
+
+        return {
+          slots: slots,
+          schoolDaysCount: schoolDaysCount
+        };
+      }
+
+      function buildMonthCellHtml(y, m, includeControls) {
+        const gridData = buildMonthGridData(y, m);
+        const slots = gridData.slots;
+        const schoolDaysCount = gridData.schoolDaysCount;
+
+        let gridRowsHtml = "";
+        for (let r = 0; r < 5; r++) {
+          gridRowsHtml += "<tr>";
+          for (let c = 0; c < 7; c++) {
+            const cell = slots[r * 7 + c];
+            if (!cell) {
+              gridRowsHtml += '<td class="day-cell empty-day"></td>';
+            } else {
+              gridRowsHtml += `<td class="${cell.className}" data-iso="${cell.iso}" data-dow="${cell.dow}" title="${cell.iso} (클릭: 휴일 지정 / 수업일 전환)">${cell.label}</td>`;
+            }
+          }
+          gridRowsHtml += "</tr>";
+        }
+
+        const monthItems = getEventsForMonth(y, m);
+        let itemsHtml = "";
+        monthItems.forEach(item => {
+          if (item.kind === "holiday") {
+            itemsHtml += `<div class="event-item holiday-event"><div class="event-main">${escapeHtml(item.text)}</div></div>`;
+          } else {
+            const itemClass = item.kind === "recess" ? "event-item recess-event editable-event" : "event-item school-event editable-event";
+            const ctrlHtml = includeControls
+              ? `<span class="event-controls">
+                   <span class="drag-handle" draggable="true" data-drag-id="${item.id}" title="드래그하여 순서 변경">⋮⋮</span>
+                   <button type="button" class="mini-btn btn-move-up" data-move-id="${item.id}" title="위로 이동">▲</button>
+                   <button type="button" class="mini-btn btn-move-down" data-move-id="${item.id}" title="아래로 이동">▼</button>
+                 </span>`
+              : "";
+            itemsHtml += `
+              <div class="${itemClass}" data-event-id="${item.id}">
+                <div class="event-main" data-edit-id="${item.id}" title="클릭하여 수정">${escapeHtml(item.text)}</div>
+                ${ctrlHtml}
+              </div>`;
+          }
+        });
+
+        const addBtnHtml = includeControls
+          ? `<div class="add-event-bar">
+               <button type="button" class="btn-add-month" data-add-month="${y}-${pad2(m)}-01">+ 학사일정 추가</button>
+             </div>`
+          : "";
+
+        return {
+          schoolDays: schoolDaysCount,
+          html: `
+            <table class="month-box">
+              <tr class="month-header">
+                <td colspan="4" class="month-name-text">${m}월</td>
+                <td colspan="3" class="days-count-text">&lt;${schoolDaysCount}일&gt;</td>
+              </tr>
+              <tr class="weekday-row">
+                <th class="sun">일</th>
+                <th>월</th>
+                <th>화</th>
+                <th>수</th>
+                <th>목</th>
+                <th>금</th>
+                <th class="sat">토</th>
+              </tr>
+              ${gridRowsHtml}
+              <tr>
+                <td colspan="7" class="events-cell">
+                  <div class="event-list">${itemsHtml}</div>
+                  ${addBtnHtml}
+                </td>
+              </tr>
+            </table>`
+        };
+      }
+
+      function computeSummaryStats(monthDaysMap) {
+        const sem1Months = [3, 4, 5, 6, 7];
+        const sem2Months = [8, 9, 10, 11, 12, 2];
+
+        let sem1Calc = 0;
+        sem1Months.forEach(m => { sem1Calc += (monthDaysMap[m] || 0); });
+
+        let sem2Calc = 0;
+        sem2Months.forEach(m => { sem2Calc += (monthDaysMap[m] || 0); });
+
+        const totalCalc = sem1Calc + sem2Calc;
+
+        const v = yearData.vacation || {};
+        const summerCalc = (v.summerStart ? countDaysInRange(v.summerStart, v.summerEnd || v.summerStart) : 0) + countDaysByTitleKeyword("여름방학");
+        const winterCalc = (v.winterStart ? countDaysInRange(v.winterStart, v.winterEnd || v.winterStart) : 0) + countDaysByTitleKeyword("겨울방학");
+        const yearEndCalc = (v.yearEndStart ? countDaysInRange(v.yearEndStart, v.yearEndEnd || v.yearEndStart) : 0) + countDaysByTitleKeyword("학년말");
+
+        const cs = yearData.customSummary || {};
+        return {
+          scheduleDays: cs.scheduleDays !== null ? cs.scheduleDays : totalCalc,
+          sem1Days: cs.sem1Days !== null ? cs.sem1Days : sem1Calc,
+          sem2Days: cs.sem2Days !== null ? cs.sem2Days : sem2Calc,
+          summerDays: cs.summerDays !== null ? cs.summerDays : summerCalc,
+          winterDays: cs.winterDays !== null ? cs.winterDays : winterCalc,
+          yearEndDays: cs.yearEndDays !== null ? cs.yearEndDays : yearEndCalc
+        };
+      }
+
+      function buildSummarySlotHtml(stats, includeControls) {
+        const attr = includeControls ? ' title="클릭하여 일수 직접 수정"' : "";
+        return `
+          <div class="summary-slot-box">
+            <div class="summary-row" data-summary-key="scheduleDays"${attr}>
+              <span>학사일정</span>
+              <span class="summary-val">${stats.scheduleDays}일</span>
+            </div>
+            <div class="summary-row" data-summary-key="sem1Days"${attr}>
+              <span>1학기</span>
+              <span class="summary-val">${stats.sem1Days}일</span>
+            </div>
+            <div class="summary-row" data-summary-key="sem2Days"${attr}>
+              <span>2학기</span>
+              <span class="summary-val">${stats.sem2Days}일</span>
+            </div>
+            <div class="summary-row" data-summary-key="summerDays"${attr}>
+              <span>여름방학</span>
+              <span class="summary-val">${stats.summerDays}일</span>
+            </div>
+            <div class="summary-row" data-summary-key="winterDays"${attr}>
+              <span>겨울방학</span>
+              <span class="summary-val">${stats.winterDays}일</span>
+            </div>
+            <div class="summary-row" data-summary-key="yearEndDays"${attr}>
+              <span>학년말 휴가</span>
+              <span class="summary-val">${stats.yearEndDays}일</span>
+            </div>
+          </div>`;
+      }
+
+      function build3x4TableHtml(includeControls) {
+        const months = getAcademicMonths(currentYear);
+        let totalDays = 0;
+        const cells = [];
+        const monthDaysMap = {};
+
+        months.forEach(ym => {
+          const built = buildMonthCellHtml(ym.year, ym.month, includeControls);
+          totalDays += built.schoolDays;
+          monthDaysMap[ym.month] = built.schoolDays;
+          cells.push(`<td class="month-cell">${built.html}</td>`);
+        });
+
+        const stats = computeSummaryStats(monthDaysMap);
+        cells.push(`<td class="month-cell empty-slot">${buildSummarySlotHtml(stats, includeControls)}</td>`);
+
+        let trs = "";
+        for (let row = 0; row < 4; row++) {
+          trs += "<tr>";
+          for (let col = 0; col < 3; col++) {
+            trs += cells[row * 3 + col];
+          }
+          trs += "</tr>";
+        }
+
+        return {
+          totalDays: stats.scheduleDays,
+          stats: stats,
+          html: `<table class="calendar-grid" id="mainCalendarTable"><tbody>${trs}</tbody></table>`
+        };
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderAll() {
+        const titleEl = document.getElementById("sheetTitle");
+        if (titleEl) titleEl.textContent = currentYear + "학년도 학사달력";
+
+        const mount = document.getElementById("calendarMount");
+        if (!mount) return;
+
+        const builtTable = build3x4TableHtml(true);
+        mount.innerHTML = builtTable.html;
+
+        const badge = document.getElementById("totalSchoolDaysBadge");
+        if (badge) badge.textContent = "연간 총 수업일수: " + builtTable.stats.scheduleDays + "일";
+
+        bindDynamicEvents();
+      }
+
+      function bindDynamicEvents() {
+        const mount = document.getElementById("calendarMount");
+        if (!mount) return;
+
+        mount.querySelectorAll(".day-cell:not(.empty-day)").forEach(td => {
+          td.addEventListener("click", () => {
+            const iso = td.getAttribute("data-iso");
+            const dow = Number(td.getAttribute("data-dow"));
+            if (iso && !isNaN(dow)) handleDayClick(iso, dow);
+          });
+        });
+
+        mount.querySelectorAll(".summary-row[data-summary-key]").forEach(row => {
+          row.addEventListener("click", () => {
+            const key = row.getAttribute("data-summary-key");
+            const labelText = row.querySelector("span").textContent;
+            const currentValText = row.querySelector(".summary-val").textContent.replace("일", "");
+            const input = prompt(labelText + " 일수를 입력하세요 (자동 계산을 쓰려면 비워두세요):", currentValText);
+            if (input === null) return;
+            const trimmed = input.trim();
+            if (!yearData.customSummary) yearData.customSummary = {};
+            if (trimmed === "") {
+              yearData.customSummary[key] = null;
+            } else {
+              const num = Number(trimmed);
+              if (isNaN(num) || num < 0) {
+                showToast("0 이상의 숫자를 입력해주세요.");
+                return;
+              }
+              yearData.customSummary[key] = Math.floor(num);
+            }
+            saveYearData(currentYear, yearData);
+            renderAll();
+            showToast(labelText + " 일수를 반영했습니다.");
+          });
+        });
+
+        mount.querySelectorAll(".btn-add-month").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const defaultIso = btn.getAttribute("data-add-month") || (currentYear + "-03-02");
+            openEventModal(null, defaultIso);
+          });
+        });
+
+        mount.querySelectorAll(".event-main[data-edit-id]").forEach(el => {
+          el.addEventListener("click", () => {
+            const id = el.getAttribute("data-edit-id");
+            openEventModal(id);
+          });
+        });
+
+        mount.querySelectorAll(".btn-move-up").forEach(btn => {
+          btn.addEventListener("click", e => {
+            e.stopPropagation();
+            moveSchoolEvent(btn.getAttribute("data-move-id"), -1);
+          });
+        });
+
+        mount.querySelectorAll(".btn-move-down").forEach(btn => {
+          btn.addEventListener("click", e => {
+            e.stopPropagation();
+            moveSchoolEvent(btn.getAttribute("data-move-id"), 1);
+          });
+        });
+
+        mount.querySelectorAll(".drag-handle").forEach(handle => {
+          handle.addEventListener("dragstart", e => {
+            draggedEventId = handle.getAttribute("data-drag-id");
+            const itemEl = handle.closest(".event-item");
+            if (itemEl) itemEl.classList.add("dragging");
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", draggedEventId || "");
+            }
+          });
+
+          handle.addEventListener("dragend", () => {
+            draggedEventId = null;
+            mount.querySelectorAll(".event-item").forEach(el => {
+              el.classList.remove("dragging", "drag-over");
+            });
+          });
+        });
+
+        mount.querySelectorAll(".event-item.editable-event").forEach(itemEl => {
+          itemEl.addEventListener("dragover", e => {
+            e.preventDefault();
+            const targetId = itemEl.getAttribute("data-event-id");
+            if (draggedEventId && targetId && draggedEventId !== targetId) {
+              itemEl.classList.add("drag-over");
+            }
+          });
+
+          itemEl.addEventListener("dragleave", () => {
+            itemEl.classList.remove("drag-over");
+          });
+
+          itemEl.addEventListener("drop", e => {
+            e.preventDefault();
+            itemEl.classList.remove("drag-over");
+            const targetId = itemEl.getAttribute("data-event-id");
+            const sourceId = draggedEventId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+            if (sourceId && targetId) {
+              reorderSchoolEventByDrag(sourceId, targetId);
+            }
+          });
+        });
+      }
+
+      function openEventModal(eventId, presetDate) {
+        editingEventId = eventId || null;
+        const modal = document.getElementById("eventModal");
+        const titleEl = document.getElementById("eventModalTitle");
+        const typeEventRadio = document.getElementById("typeEvent");
+        const typeRecessRadio = document.getElementById("typeRecess");
+        const startInput = document.getElementById("eventStartDate");
+        const endInput = document.getElementById("eventEndDate");
+        const nameInput = document.getElementById("eventTitle");
+        const targetInput = document.getElementById("eventTarget");
+        const delBtn = document.getElementById("btnDeleteEvent");
+
+        if (editingEventId) {
+          const found = yearData.events.find(ev => ev.id === editingEventId);
+          if (!found) return;
+          titleEl.textContent = "학사일정 수정";
+          if (found.type === "recess") {
+            typeRecessRadio.checked = true;
+          } else {
+            typeEventRadio.checked = true;
+          }
+          startInput.value = found.start;
+          endInput.value = found.end || found.start;
+          nameInput.value = found.title;
+          targetInput.value = found.target || "";
+          delBtn.style.display = "inline-flex";
+        } else {
+          const initDate = presetDate || (currentYear + "-03-02");
+          titleEl.textContent = "학사일정 추가";
+          typeEventRadio.checked = true;
+          startInput.value = initDate;
+          endInput.value = initDate;
+          nameInput.value = "";
+          targetInput.value = "";
+          delBtn.style.display = "none";
+        }
+
+        modal.classList.add("open");
+        setTimeout(() => nameInput.focus(), 30);
+      }
+
+      function closeEventModal() {
+        document.getElementById("eventModal").classList.remove("open");
+        editingEventId = null;
+      }
+
+      function saveEventFromModal() {
+        const isRecess = document.getElementById("typeRecess").checked;
+        const scheduleType = isRecess ? "recess" : "event";
+        const startVal = document.getElementById("eventStartDate").value;
+        const endVal = document.getElementById("eventEndDate").value || startVal;
+        const titleVal = document.getElementById("eventTitle").value.trim();
+        const targetVal = document.getElementById("eventTarget").value.trim();
+
+        if (!startVal) {
+          showToast("시작일을 선택해주세요.");
+          return;
+        }
+        if (!titleVal) {
+          showToast("일정명을 입력해주세요.");
+          return;
+        }
+
+        let finalStart = startVal;
+        let finalEnd = endVal;
+        if (finalEnd < finalStart) {
+          const tmp = finalStart;
+          finalStart = finalEnd;
+          finalEnd = tmp;
+        }
+
+        if (editingEventId) {
+          const idx = yearData.events.findIndex(e => e.id === editingEventId);
+          if (idx !== -1) {
+            yearData.events[idx] = {
+              ...yearData.events[idx],
+              type: scheduleType,
+              start: finalStart,
+              end: finalEnd,
+              title: titleVal,
+              target: targetVal
+            };
+          }
+          showToast("학사일정을 수정했습니다.");
+        } else {
+          yearData.events.push({
+            id: "ev-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+            type: scheduleType,
+            start: finalStart,
+            end: finalEnd,
+            title: titleVal,
+            target: targetVal
+          });
+          showToast(isRecess ? "휴업일 일정을 추가했습니다." : "행사 일정을 추가했습니다.");
+        }
+
+        saveYearData(currentYear, yearData);
+        closeEventModal();
+        renderAll();
+      }
+
+      function deleteCurrentEvent() {
+        if (!editingEventId) return;
+        yearData.events = yearData.events.filter(e => e.id !== editingEventId);
+        saveYearData(currentYear, yearData);
+        closeEventModal();
+        renderAll();
+        showToast("학사일정을 삭제했습니다.");
+      }
+
+      function openVacationModal() {
+        const minIso = currentYear + "-03-01";
+        const isNextLeap = ((currentYear + 1) % 4 === 0 && (currentYear + 1) % 100 !== 0) || ((currentYear + 1) % 400 === 0);
+        const maxIso = (currentYear + 1) + "-02-" + (isNextLeap ? "29" : "28");
+
+        ["summerStart", "summerEnd", "winterStart", "winterEnd", "yearEndStart", "yearEndEnd"].forEach(id => {
+          const inp = document.getElementById(id);
+          inp.min = minIso;
+          inp.max = maxIso;
+        });
+
+        const v = yearData.vacation || {};
+        document.getElementById("summerStart").value = v.summerStart || "";
+        document.getElementById("summerEnd").value = v.summerEnd || "";
+        document.getElementById("winterStart").value = v.winterStart || "";
+        document.getElementById("winterEnd").value = v.winterEnd || "";
+        document.getElementById("yearEndStart").value = v.yearEndStart || "";
+        document.getElementById("yearEndEnd").value = v.yearEndEnd || "";
+
+        document.getElementById("vacationModal").classList.add("open");
+      }
+
+      function closeVacationModal() {
+        document.getElementById("vacationModal").classList.remove("open");
+      }
+
+      function normalizeRange(startId, endId) {
+        let s = document.getElementById(startId).value;
+        let e = document.getElementById(endId).value;
+        if (s && !e) e = s;
+        if (e && !s) s = e;
+        if (s && e && e < s) {
+          const tmp = s;
+          s = e;
+          e = tmp;
+        }
+        return { start: s, end: e };
+      }
+
+      function saveVacationFromModal() {
+        const summer = normalizeRange("summerStart", "summerEnd");
+        const winter = normalizeRange("winterStart", "winterEnd");
+        const yearEnd = normalizeRange("yearEndStart", "yearEndEnd");
+
+        yearData.vacation = {
+          summerStart: summer.start,
+          summerEnd: summer.end,
+          winterStart: winter.start,
+          winterEnd: winter.end,
+          yearEndStart: yearEnd.start,
+          yearEndEnd: yearEnd.end
+        };
+
+        saveYearData(currentYear, yearData);
+        closeVacationModal();
+        renderAll();
+        showToast("방학 일정을 반영했습니다.");
+      }
+
+      function clearVacationFromModal() {
+        yearData.vacation = {
+          summerStart: "",
+          summerEnd: "",
+          winterStart: "",
+          winterEnd: "",
+          yearEndStart: "",
+          yearEndEnd: ""
+        };
+        saveYearData(currentYear, yearData);
+        closeVacationModal();
+        renderAll();
+        showToast("방학 설정을 비웠습니다.");
+      }
+
+      function buildExportHtmlDocument() {
+        const built = build3x4TableHtml(false);
+        return `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>${currentYear}학년도 학사달력</title>
+  <style>
+    @page {
+      size: 210.0mm 297.0mm portrait;
+      margin: 10mm 10mm 10mm 10mm;
+    }
+    body {
+      font-family: "맑은 고딕", "Malgun Gothic", sans-serif;
+      margin: 0;
+      padding: 0;
+      color: #111827;
+    }
+    h1.doc-title {
+      text-align: center;
+      font-size: 16pt;
+      font-weight: bold;
+      margin: 0 0 8pt 0;
+    }
+    table.calendar-grid {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 1.5pt solid #374151;
+    }
+    table.calendar-grid > tbody > tr > td.month-cell {
+      width: 33.33%;
+      vertical-align: top;
+      border: 1pt solid #374151;
+      padding: 0;
+    }
+    td.month-cell.empty-slot {
+      background-color: #ffffff;
+      vertical-align: middle;
+    }
+    .summary-slot-box {
+      padding: 8pt 10pt;
+      font-size: 9.5pt;
+      font-weight: bold;
+    }
+    .summary-row {
+      margin-bottom: 4pt;
+    }
+    table.month-box {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .month-header td {
+      background-color: #cfe2f3;
+      border-bottom: 1pt solid #374151;
+      font-weight: bold;
+      font-size: 10pt;
+      padding: 2pt 4pt;
+    }
+    .month-name-text { text-align: left; }
+    .days-count-text { text-align: right; font-size: 9pt; }
+    .weekday-row th {
+      background-color: #f4e6d4;
+      border-bottom: 1pt solid #374151;
+      border-right: 0.75pt dotted #dc2626;
+      font-size: 8.5pt;
+      font-weight: bold;
+      padding: 1.5pt 0;
+      text-align: center;
+    }
+    .weekday-row th:last-child { border-right: none; }
+    .weekday-row th.sun { color: #dc2626; }
+    .weekday-row th.sat { color: #2563eb; }
+    .day-cell {
+      height: 18pt;
+      border-bottom: 0.75pt dotted #dc2626;
+      border-right: 0.75pt dotted #dc2626;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 8.5pt;
+      font-weight: bold;
+    }
+    .day-cell:last-child { border-right: none; }
+    .day-cell.non-school { background-color: #d9d9d9; }
+    .day-cell.sun-num, .day-cell.holiday-num, .day-cell.marked-recess-num { color: #dc2626; }
+    .day-cell.sat-num { color: #2563eb; }
+    .events-cell {
+      border-top: 1pt solid #374151;
+      padding: 3pt 4pt;
+      vertical-align: top;
+      min-height: 44pt;
+    }
+    .event-item {
+      font-size: 8pt;
+      line-height: 1.3;
+      margin-bottom: 1.5pt;
+    }
+    .event-item.holiday-event,
+    .event-item.recess-event {
+      color: #dc2626;
+      font-weight: bold;
+    }
+    .event-item.school-event {
+      color: #111827;
+    }
+  </style>
+</head>
+<body>
+  <h1 class="doc-title">${currentYear}학년도 학사달력</h1>
+  ${built.html}
+</body>
+</html>`;
+      }
+
+      function encodeRtfText(str) {
+        let out = "";
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          if (code === 10 || code === 13) {
+            out += "\\par ";
+          } else if (code < 128) {
+            const ch = str.charAt(i);
+            if (ch === "\\" || ch === "{" || ch === "}") {
+              out += "\\" + ch;
+            } else {
+              out += ch;
+            }
+          } else {
+            const signed = code > 32767 ? code - 65536 : code;
+            out += "\\u" + signed + "?";
+          }
+        }
+        return out;
+      }
+
+      function buildRtfDocument() {
+        const months = getAcademicMonths(currentYear);
+        const slots = [];
+        const monthDaysMap = {};
+
+        months.forEach(ym => {
+          const gridData = buildMonthGridData(ym.year, ym.month);
+          monthDaysMap[ym.month] = gridData.schoolDaysCount;
+          slots.push({ year: ym.year, month: ym.month, gridData: gridData });
+        });
+        slots.push(null);
+
+        const stats = computeSummaryStats(monthDaysMap);
+        const colWidthTwips = 2950;
+
+        let rtf = "{\\rtf1\\ansi\\ansicpg949\\deff0{\\fonttbl{\\f0\\fnil\\fcharset129 Malgun Gothic;}}";
+        rtf += "{\\colortbl;\\red17\\green24\\blue39;\\red220\\green38\\blue38;\\red37\\green99\\blue235;\\red207\\green226\\blue243;\\red244\\green230\\blue212;\\red217\\green217\\blue217;}";
+        rtf += "\\paperw11906\\paperh16838\\margl567\\margr567\\margt567\\margb567";
+        rtf += "\\pard\\qc\\b\\fs32\\cf1 " + encodeRtfText(currentYear + "학년도 학사달력") + "\\b0\\par\\pard\\sa120";
+
+        for (let row = 0; row < 4; row++) {
+          rtf += "\\trowd\\trgaph40\\trleft0";
+          for (let col = 0; col < 3; col++) {
+            const rightEdge = (col + 1) * colWidthTwips;
+            rtf += "\\clbrdrt\\brdrs\\brdrw15\\clbrdrb\\brdrs\\brdrw15\\clbrdrl\\brdrs\\brdrw15\\clbrdrr\\brdrs\\brdrw15\\cellx" + rightEdge;
+          }
+
+          for (let col = 0; col < 3; col++) {
+            const entry = slots[row * 3 + col];
+            if (!entry) {
+              let sumStr = "";
+              sumStr += "\\pard\\intbl\\ql\\b\\fs19\\cf1 " + encodeRtfText("학사일정 " + stats.scheduleDays + "일") + "\\par";
+              sumStr += "\\pard\\intbl\\ql\\b\\fs19\\cf1 " + encodeRtfText("1학기 " + stats.sem1Days + "일") + "\\par";
+              sumStr += "\\pard\\intbl\\ql\\b\\fs19\\cf1 " + encodeRtfText("2학기 " + stats.sem2Days + "일") + "\\par";
+              sumStr += "\\pard\\intbl\\ql\\b\\fs19\\cf1 " + encodeRtfText("여름방학 " + stats.summerDays + "일") + "\\par";
+              sumStr += "\\pard\\intbl\\ql\\b\\fs19\\cf1 " + encodeRtfText("겨울방학 " + stats.winterDays + "일") + "\\par";
+              sumStr += "\\pard\\intbl\\ql\\b\\fs19\\cf1 " + encodeRtfText("학년말 휴가 " + stats.yearEndDays + "일") + "\\b0\\cell";
+              rtf += sumStr;
+              continue;
+            }
+
+            const y = entry.year;
+            const m = entry.month;
+            const daySlots = entry.gridData.slots;
+            const schoolDays = entry.gridData.schoolDaysCount;
+
+            const monthItems = getEventsForMonth(y, m);
+            let cellContent = "";
+            cellContent += "\\pard\\intbl\\qr\\b\\fs20\\cf1 " + encodeRtfText(m + "월  <" + schoolDays + "일>") + "\\b0\\par";
+            cellContent += "\\pard\\intbl\\qc\\b\\fs17\\cf1 " + encodeRtfText("일  월  화  수  목  금  토") + "\\b0\\par";
+
+            for (let wr = 0; wr < 5; wr++) {
+              let lineStr = "";
+              for (let wc = 0; wc < 7; wc++) {
+                const di = daySlots[wr * 7 + wc];
+                if (!di) {
+                  lineStr += "    ";
+                } else {
+                  const mark = di.nonSchool ? "*" : "";
+                  lineStr += String(di.label).padStart(2, " ") + mark + " ";
+                }
+              }
+              cellContent += "\\pard\\intbl\\ql\\fs17\\cf1 " + encodeRtfText(lineStr) + "\\par";
+            }
+
+            monthItems.forEach(it => {
+              const cIdx = (it.kind === "holiday" || it.kind === "recess") ? 2 : 1;
+              cellContent += "\\pard\\intbl\\ql\\fs16\\cf" + cIdx + " " + encodeRtfText(it.text) + "\\par";
+            });
+
+            cellContent += "\\pard\\intbl\\cell";
+            rtf += cellContent;
+          }
+
+          rtf += "\\row";
+        }
+
+        rtf += "}";
+        return rtf;
+      }
+
+      function triggerBlobDownload(filename, mimeType, dataStr) {
+        const blob = new Blob(["\ufeff" + dataStr], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.style.display = "none";
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1200);
+      }
+
+      function downloadHwpFile() {
+        try {
+          const content = buildExportHtmlDocument();
+          triggerBlobDownload(
+            currentYear + "학년도_학사달력_A4세로.hwp",
+            "application/x-hwp;charset=utf-8",
+            content
+          );
+          showToast("한글(.hwp) 파일을 내려받았습니다.");
+        } catch (err) {
+          showToast("다운로드 중 문제가 발생했습니다. (.rtf) 버튼을 이용해주세요.");
+        }
+      }
+
+      function downloadRtfFile() {
+        try {
+          const rtfStr = buildRtfDocument();
+          const blob = new Blob([rtfStr], { type: "application/rtf;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.style.display = "none";
+          a.href = url;
+          a.download = currentYear + "학년도_학사달력_A4세로.rtf";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 1200);
+          showToast("한글 편집용(.rtf) 파일을 내려받았습니다.");
+        } catch (err) {
+          showToast("(.rtf) 파일 생성 중 문제가 발생했습니다.");
+        }
+      }
+
+      async function copyTableToClipboard() {
+        const htmlFragment = buildExportHtmlDocument();
+        try {
+          if (navigator.clipboard && window.ClipboardItem) {
+            const htmlBlob = new Blob([htmlFragment], { type: "text/html" });
+            const textBlob = new Blob([currentYear + "학년도 학사달력"], { type: "text/plain" });
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                "text/html": htmlBlob,
+                "text/plain": textBlob
+              })
+            ]);
+            showToast("표가 복사되었습니다. 한글 문서에서 Ctrl+V로 붙여넣으세요.");
+            return;
+          }
+        } catch (err) {
+          // 폴백 진행
+        }
+
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = build3x4TableHtml(false).html;
+        tempDiv.style.position = "fixed";
+        tempDiv.style.left = "-9999px";
+        document.body.appendChild(tempDiv);
+
+        const range = document.createRange();
+        range.selectNodeContents(tempDiv);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        try {
+          document.execCommand("copy");
+          showToast("표가 복사되었습니다. 한글 문서에서 Ctrl+V로 붙여넣으세요.");
+        } catch (err) {
+          showToast("복사에 실패했습니다. (.rtf) 다운로드를 이용해주세요.");
+        }
+        sel.removeAllRanges();
+        document.body.removeChild(tempDiv);
+      }
+
+      function bindToolbarEvents() {
+        document.getElementById("academicYearSelect").addEventListener("change", e => {
+          currentYear = Number(e.target.value);
+          yearData = loadYearData(currentYear);
+          renderAll();
+          showToast(currentYear + "학년도로 전환했습니다.");
+        });
+
+        document.querySelectorAll("#holidayPresetChips .preset-chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            const label = chip.getAttribute("data-preset") || "";
+            document.getElementById("dayHolidayReasonInput").value = label;
+            syncPresetChipActive(label);
+          });
+        });
+
+        document.getElementById("dayHolidayReasonInput").addEventListener("input", e => {
+          syncPresetChipActive(e.target.value.trim());
+        });
+
+        document.getElementById("btnCloseDayHolidayModal").addEventListener("click", closeDayHolidayModal);
+        document.getElementById("btnCancelDayHoliday").addEventListener("click", closeDayHolidayModal);
+        document.getElementById("btnSaveDayHoliday").addEventListener("click", applyDayHolidayFromModal);
+        document.getElementById("btnRevertToSchoolDay").addEventListener("click", revertClickedDayToSchool);
+
+        document.getElementById("btnOpenVacation").addEventListener("click", openVacationModal);
+        document.getElementById("btnCloseVacationModal").addEventListener("click", closeVacationModal);
+        document.getElementById("btnCancelVacation").addEventListener("click", closeVacationModal);
+        document.getElementById("btnSaveVacation").addEventListener("click", saveVacationFromModal);
+        document.getElementById("btnClearVacation").addEventListener("click", clearVacationFromModal);
+
+        document.getElementById("btnOpenEventModal").addEventListener("click", () => openEventModal(null));
+        document.getElementById("btnCloseEventModal").addEventListener("click", closeEventModal);
+        document.getElementById("btnCancelEvent").addEventListener("click", closeEventModal);
+        document.getElementById("btnSaveEvent").addEventListener("click", saveEventFromModal);
+        document.getElementById("btnDeleteEvent").addEventListener("click", deleteCurrentEvent);
+
+        document.getElementById("btnResetYear").addEventListener("click", () => {
+          if (confirm(currentYear + "학년도의 학사일정·방학·휴업일 설정을 초기화할까요? (법정공휴일·대체공휴일은 유지됩니다)")) {
+            yearData = createInitialYearData(currentYear);
+            saveYearData(currentYear, yearData);
+            renderAll();
+            showToast(currentYear + "학년도 데이터가 초기화되었습니다.");
+          }
+        });
+
+        document.getElementById("btnCopyTable").addEventListener("click", copyTableToClipboard);
+        document.getElementById("btnDownloadRtf").addEventListener("click", downloadRtfFile);
+        document.getElementById("btnDownloadHwp").addEventListener("click", downloadHwpFile);
+        document.getElementById("btnPrint").addEventListener("click", () => {
+          showToast("인쇄 창에서 'PDF로 저장' 및 '배경 그래픽'을 선택해주세요.");
+          setTimeout(() => window.print(), 200);
+        });
+
+        ["dayHolidayModal", "eventModal", "vacationModal"].forEach(modalId => {
+          const backdrop = document.getElementById(modalId);
+          backdrop.addEventListener("click", e => {
+            if (e.target === backdrop) {
+              backdrop.classList.remove("open");
+              editingEventId = null;
+              clickedDayIso = null;
+              clickedDayDow = null;
+            }
+          });
+        });
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        bindToolbarEvents();
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
