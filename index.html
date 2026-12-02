@@ -558,7 +558,7 @@
       gap: 8px;
     }
 
-    /* PDF 저장 및 인쇄 시 스타일: '+ 학사일정 추가' 버튼만 숨기고 색상은 화면과 동일하게 유지 */
+    /* PDF 저장 및 인쇄 시 스타일 */
     @media print {
       @page {
         size: A4 portrait;
@@ -616,6 +616,13 @@
         <select id="academicYearSelect" aria-label="학년도 선택">
           <option value="2027">2027학년도 (2027.03~2028.02)</option>
           <option value="2028">2028학년도 (2028.03~2029.02)</option>
+        </select>
+      </label>
+      <label class="inline-label">
+        말월 버전
+        <select id="endMonthModeSelect" aria-label="1월 또는 2월 달력 선택">
+          <option value="feb">2월 달력 표시 (2월 O / 1월 X)</option>
+          <option value="jan">1월 달력 표시 (1월 O / 2월 X)</option>
         </select>
       </label>
       <button type="button" id="btnOpenVacation">방학 설정</button>
@@ -749,7 +756,7 @@
       </div>
       <div class="modal-body">
         <p style="margin:0; font-size:12.5px; color:#4b5563;">
-          겨울방학 및 2월 학년말 휴가는 다음 해 1월·2월까지 선택할 수 있습니다. 기간 지정 시 해당 일수가 자동 반영됩니다.
+          겨울방학 및 학년말 휴가는 다음 해 1월·2월까지 선택할 수 있습니다. 기간 지정 시 해당 일수가 자동 반영됩니다.
         </p>
         <div class="field-row">
           <label>여름방학 기간</label>
@@ -766,7 +773,7 @@
           </div>
         </div>
         <div class="field-row">
-          <label>학년말 휴가 기간 (2월 등)</label>
+          <label>학년말 휴가 기간 (1~2월 등)</label>
           <div class="field-grid-2">
             <input type="date" id="yearEndStart" aria-label="학년말 휴가 시작일" />
             <input type="date" id="yearEndEnd" aria-label="학년말 휴가 종료일" />
@@ -790,8 +797,18 @@
       "use strict";
 
       const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
+      const STORAGE_KEY_PREFIX = "academic_calendar_fixed_";
+      const LEGACY_PREFIXES = [
+        "academic_calendar_v12_",
+        "academic_calendar_v11_",
+        "academic_calendar_v10_",
+        "academic_calendar_v9_"
+      ];
 
-      function getAcademicMonths(year) {
+      function getAcademicMonths(year, endMonthMode) {
+        const tail = endMonthMode === "jan"
+          ? { year: year + 1, month: 1 }
+          : { year: year + 1, month: 2 };
         return [
           { year: year, month: 3 },
           { year: year, month: 4 },
@@ -803,7 +820,7 @@
           { year: year, month: 10 },
           { year: year, month: 11 },
           { year: year, month: 12 },
-          { year: year + 1, month: 2 }
+          tail
         ];
       }
 
@@ -847,6 +864,7 @@
       function createInitialYearData(year) {
         return {
           year: year,
+          endMonthMode: "feb",
           holidays: getDefaultHolidays(year),
           events: [],
           vacation: {
@@ -871,18 +889,31 @@
       }
 
       function storageKey(year) {
-        return "academic_calendar_v12_" + year;
+        return STORAGE_KEY_PREFIX + year;
       }
 
       function loadYearData(year) {
         try {
-          const raw = localStorage.getItem(storageKey(year));
+          const primaryKey = storageKey(year);
+          let raw = localStorage.getItem(primaryKey);
+          if (!raw) {
+            for (const prefix of LEGACY_PREFIXES) {
+              const oldRaw = localStorage.getItem(prefix + year);
+              if (oldRaw) {
+                raw = oldRaw;
+                localStorage.setItem(primaryKey, oldRaw);
+                break;
+              }
+            }
+          }
+
           if (!raw) return createInitialYearData(year);
           const parsed = JSON.parse(raw);
           const v = parsed.vacation && typeof parsed.vacation === "object" ? parsed.vacation : {};
           const cs = parsed.customSummary && typeof parsed.customSummary === "object" ? parsed.customSummary : {};
           return {
             year: year,
+            endMonthMode: parsed.endMonthMode === "jan" ? "jan" : "feb",
             holidays: Array.isArray(parsed.holidays) ? parsed.holidays : getDefaultHolidays(year),
             events: Array.isArray(parsed.events)
               ? parsed.events.map(ev => ({
@@ -1003,6 +1034,10 @@
       let clickedDayIso = null;
       let clickedDayDow = null;
 
+      function getEndMonthMode() {
+        return yearData.endMonthMode === "jan" ? "jan" : "feb";
+      }
+
       function isHolidayDate(iso) {
         return yearData.holidays.some(h => isInRange(iso, h.start, h.end));
       }
@@ -1033,7 +1068,6 @@
         return false;
       }
 
-      // 특정 날짜의 휴일(휴업일) 지정 해제: 수동 비수업일 및 휴업일 일정에서 해당 날짜 제거
       function clearHolidayForDate(iso) {
         yearData.manualNonSchoolDays = yearData.manualNonSchoolDays.filter(d => d !== iso);
         if (!yearData.manualSchoolDays.includes(iso)) {
@@ -1053,7 +1087,6 @@
             return;
           }
           if (s === e && s === iso) {
-            // 단일일 휴업일 일정 제거
             return;
           }
           if (iso === s) {
@@ -1264,8 +1297,8 @@
         };
       }
 
-      // 각 월의 5줄 격자 칸(35칸)과 수업일수를 생성
-      function buildMonthGridData(y, m) {
+      // 5줄(35칸) 격자 배치 및 수업일수 집계
+      function buildMonthGridData(y, m, mode) {
         const firstDay = new Date(y, m - 1, 1);
         const lastDate = new Date(y, m, 0).getDate();
         const startDow = firstDay.getDay();
@@ -1285,31 +1318,50 @@
           }
         }
 
-        // 해당 월의 1일~말일 배치
+        // 해당 월의 1일~말일 중 35칸 범위 내 배치
         for (let d = 1; d <= lastDate; d++) {
           const slotIdx = startDow + (d - 1);
-          const meta = makeDayCellMeta(y, m, d, String(d));
-          placeSlot(slotIdx, meta, true);
+          if (slotIdx < 35) {
+            const meta = makeDayCellMeta(y, m, d, String(d));
+            placeSlot(slotIdx, meta, true);
+          }
         }
 
-        // 2월 달력 앞 31일(1월 31일)을 2월 달력에 포함
-        if (m === 2 && startDow > 0) {
-          const jan31Meta = makeDayCellMeta(y, 1, 31, "31");
-          placeSlot(startDow - 1, jan31Meta, true);
-        }
-
-        // 10월 31일 일요일을 11월 달력 첫 줄 일요일 칸(slotIdx 0)에 포함
-        if (m === 11 && startDow === 1) {
-          const oct31Meta = makeDayCellMeta(y, 10, 31, "31");
-          placeSlot(0, oct31Meta, true);
-        }
-
-        // 5월 1일 토요일을 4월 달력 마지막 줄 토요일 칸(slotIdx 34)에 포함
-        if (m === 4) {
-          const mayFirstDow = new Date(y, 4, 1).getDay();
-          if (mayFirstDow === 6) {
+        if (mode === "feb") {
+          // 2월 달력 앞 31일(1월 31일)
+          if (m === 2 && startDow > 0) {
+            const jan31Meta = makeDayCellMeta(y, 1, 31, "31");
+            placeSlot(startDow - 1, jan31Meta, true);
+          }
+          // 10월 31일 일요일을 11월 달력 첫 줄 일요일 칸에 포함
+          if (m === 11 && startDow === 1) {
+            const oct31Meta = makeDayCellMeta(y, 10, 31, "31");
+            placeSlot(0, oct31Meta, true);
+          }
+          // 5월 1일 토요일을 4월 달력 마지막 줄 토요일 칸에 포함
+          if (m === 4 && new Date(y, 4, 1).getDay() === 6) {
             const may1Meta = makeDayCellMeta(y, 5, 1, "1");
             placeSlot(34, may1Meta, true);
+          }
+        } else {
+          // 1월 버전: 앞 빈칸 및 5주차 초과 칸 채움으로 5줄 정렬
+          if (m === 1 && startDow > 0) {
+            const decLast = new Date(y - 1, 12, 0).getDate();
+            for (let i = 0; i < startDow; i++) {
+              const prevD = decLast - (startDow - 1 - i);
+              const meta = makeDayCellMeta(y - 1, 12, prevD, String(prevD));
+              placeSlot(i, meta, false);
+            }
+          }
+          if (startDow + lastDate > 35) {
+            const overflowCount = (startDow + lastDate) - 35;
+            const nextM = m === 12 ? 1 : m + 1;
+            const nextY = m === 12 ? y + 1 : y;
+            for (let k = 0; k < overflowCount; k++) {
+              const nd = k + 1;
+              const meta = makeDayCellMeta(nextY, nextM, nd, String(nd));
+              placeSlot(35 - overflowCount + k, meta, false);
+            }
           }
         }
 
@@ -1319,8 +1371,8 @@
         };
       }
 
-      function buildMonthCellHtml(y, m, includeControls) {
-        const gridData = buildMonthGridData(y, m);
+      function buildMonthCellHtml(y, m, includeControls, mode) {
+        const gridData = buildMonthGridData(y, m, mode);
         const slots = gridData.slots;
         const schoolDaysCount = gridData.schoolDaysCount;
 
@@ -1394,9 +1446,9 @@
         };
       }
 
-      function computeSummaryStats(monthDaysMap) {
+      function computeSummaryStats(monthDaysMap, mode) {
         const sem1Months = [3, 4, 5, 6, 7];
-        const sem2Months = [8, 9, 10, 11, 12, 2];
+        const sem2Months = mode === "jan" ? [8, 9, 10, 11, 12, 1] : [8, 9, 10, 11, 12, 2];
 
         let sem1Calc = 0;
         sem1Months.forEach(m => { sem1Calc += (monthDaysMap[m] || 0); });
@@ -1454,19 +1506,20 @@
       }
 
       function build3x4TableHtml(includeControls) {
-        const months = getAcademicMonths(currentYear);
+        const mode = getEndMonthMode();
+        const months = getAcademicMonths(currentYear, mode);
         let totalDays = 0;
         const cells = [];
         const monthDaysMap = {};
 
         months.forEach(ym => {
-          const built = buildMonthCellHtml(ym.year, ym.month, includeControls);
+          const built = buildMonthCellHtml(ym.year, ym.month, includeControls, mode);
           totalDays += built.schoolDays;
           monthDaysMap[ym.month] = built.schoolDays;
           cells.push(`<td class="month-cell">${built.html}</td>`);
         });
 
-        const stats = computeSummaryStats(monthDaysMap);
+        const stats = computeSummaryStats(monthDaysMap, mode);
         cells.push(`<td class="month-cell empty-slot">${buildSummarySlotHtml(stats, includeControls)}</td>`);
 
         let trs = "";
@@ -1493,7 +1546,15 @@
           .replace(/"/g, "&quot;");
       }
 
+      function syncSelectors() {
+        const yearSel = document.getElementById("academicYearSelect");
+        if (yearSel) yearSel.value = String(currentYear);
+        const modeSel = document.getElementById("endMonthModeSelect");
+        if (modeSel) modeSel.value = getEndMonthMode();
+      }
+
       function renderAll() {
+        syncSelectors();
         const titleEl = document.getElementById("sheetTitle");
         if (titleEl) titleEl.textContent = currentYear + "학년도 학사달력";
 
@@ -1941,18 +2002,19 @@
       }
 
       function buildRtfDocument() {
-        const months = getAcademicMonths(currentYear);
+        const mode = getEndMonthMode();
+        const months = getAcademicMonths(currentYear, mode);
         const slots = [];
         const monthDaysMap = {};
 
         months.forEach(ym => {
-          const gridData = buildMonthGridData(ym.year, ym.month);
+          const gridData = buildMonthGridData(ym.year, ym.month, mode);
           monthDaysMap[ym.month] = gridData.schoolDaysCount;
           slots.push({ year: ym.year, month: ym.month, gridData: gridData });
         });
         slots.push(null);
 
-        const stats = computeSummaryStats(monthDaysMap);
+        const stats = computeSummaryStats(monthDaysMap, mode);
         const colWidthTwips = 2950;
 
         let rtf = "{\\rtf1\\ansi\\ansicpg949\\deff0{\\fonttbl{\\f0\\fnil\\fcharset129 Malgun Gothic;}}";
@@ -2119,6 +2181,14 @@
           showToast(currentYear + "학년도로 전환했습니다.");
         });
 
+        document.getElementById("endMonthModeSelect").addEventListener("change", e => {
+          const nextMode = e.target.value === "jan" ? "jan" : "feb";
+          yearData.endMonthMode = nextMode;
+          saveYearData(currentYear, yearData);
+          renderAll();
+          showToast(nextMode === "jan" ? "1월 달력 버전(2월 미표시)으로 전환했습니다." : "2월 달력 버전(1월 미표시)으로 전환했습니다.");
+        });
+
         document.querySelectorAll("#holidayPresetChips .preset-chip").forEach(chip => {
           chip.addEventListener("click", () => {
             const label = chip.getAttribute("data-preset") || "";
@@ -2150,7 +2220,9 @@
 
         document.getElementById("btnResetYear").addEventListener("click", () => {
           if (confirm(currentYear + "학년도의 학사일정·방학·휴업일 설정을 초기화할까요? (법정공휴일·대체공휴일은 유지됩니다)")) {
+            const keepMode = getEndMonthMode();
             yearData = createInitialYearData(currentYear);
+            yearData.endMonthMode = keepMode;
             saveYearData(currentYear, yearData);
             renderAll();
             showToast(currentYear + "학년도 데이터가 초기화되었습니다.");
