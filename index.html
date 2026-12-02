@@ -1297,7 +1297,7 @@
         };
       }
 
-      // 5줄(35칸) 격자 배치 및 수업일수 집계
+      // 5줄(35칸) 격자 배치 및 수업일수 집계 (1월에는 12월 날짜를 넣지 않음)
       function buildMonthGridData(y, m, mode) {
         const firstDay = new Date(y, m - 1, 1);
         const lastDate = new Date(y, m, 0).getDate();
@@ -1318,7 +1318,7 @@
           }
         }
 
-        // 해당 월의 1일~말일 중 35칸 범위 내 배치
+        // 해당 월의 1일~말일 중 35칸 범위 내 배치 (다른 달 날짜는 혼합하지 않음)
         for (let d = 1; d <= lastDate; d++) {
           const slotIdx = startDow + (d - 1);
           if (slotIdx < 35) {
@@ -1342,26 +1342,6 @@
           if (m === 4 && new Date(y, 4, 1).getDay() === 6) {
             const may1Meta = makeDayCellMeta(y, 5, 1, "1");
             placeSlot(34, may1Meta, true);
-          }
-        } else {
-          // 1월 버전: 앞 빈칸 및 5주차 초과 칸 채움으로 5줄 정렬
-          if (m === 1 && startDow > 0) {
-            const decLast = new Date(y - 1, 12, 0).getDate();
-            for (let i = 0; i < startDow; i++) {
-              const prevD = decLast - (startDow - 1 - i);
-              const meta = makeDayCellMeta(y - 1, 12, prevD, String(prevD));
-              placeSlot(i, meta, false);
-            }
-          }
-          if (startDow + lastDate > 35) {
-            const overflowCount = (startDow + lastDate) - 35;
-            const nextM = m === 12 ? 1 : m + 1;
-            const nextY = m === 12 ? y + 1 : y;
-            for (let k = 0; k < overflowCount; k++) {
-              const nd = k + 1;
-              const meta = makeDayCellMeta(nextY, nextM, nd, String(nd));
-              placeSlot(35 - overflowCount + k, meta, false);
-            }
           }
         }
 
